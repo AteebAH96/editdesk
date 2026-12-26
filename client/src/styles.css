@@ -435,7 +435,7 @@ h1, h2, h3, p { overflow-wrap: break-word; }
 .admin-sidebar { padding: 28px 14px 20px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--canvas); }
 .sidebar-brand { padding: 2px 10px 31px; display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 14px; font-weight: 650; letter-spacing: -0.04em; }
 .sidebar-label { padding: 8px 11px 11px; color: var(--quiet); font-size: 8px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; }
-.sidebar-link { min-height: 42px; padding: 0 11px; display: flex; align-items: center; gap: 10px; border-radius: 10px; color: var(--muted); font-size: 11px; transition: color 170ms var(--ease), background 170ms var(--ease); }
+.sidebar-link { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 42px; padding: 0 11px; display: flex; align-items: center; gap: 10px; border-radius: 10px; color: var(--muted); font-size: 11px; transition: color 170ms var(--ease), background 170ms var(--ease); }
 .sidebar-link svg { flex: 0 0 16px; }
 .sidebar-link:hover { color: var(--ink); background: var(--paper-soft); }
 .sidebar-link.active { color: var(--accent); background: var(--accent-wash); font-weight: 600; }
@@ -667,10 +667,10 @@ h1, h2, h3, p { overflow-wrap: break-word; }
   .not-found-code { font-size: 92px; }
   .not-found-page h1 { font-size: 48px; }
   .mobile-admin-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; min-height: 62px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-around; border-top: 1px solid var(--line); background: var(--paper); }
-  .mobile-admin-tabs a { min-width: 70px; min-height: 48px; padding: 5px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; color: var(--muted); font-size: 9px; }
+  .mobile-admin-tabs a, .mobile-admin-tabs button { border: 0; background: none; font: inherit; cursor: pointer; min-width: 70px; min-height: 48px; padding: 5px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; color: var(--muted); font-size: 9px; }
   .mobile-admin-tabs svg { width: 16px; height: 16px; }
-  .mobile-admin-tabs a.active { color: var(--accent); }
-  .mobile-admin-tabs a.active { background: var(--accent-wash); }
+  .mobile-admin-tabs a.active, .mobile-admin-tabs button.active { color: var(--accent); }
+  .mobile-admin-tabs a.active, .mobile-admin-tabs button.active { background: var(--accent-wash); }
   .page-loading { width: min(100% - 36px, 720px); min-height: calc(100dvh - 128px); padding: 35px 0; gap: 13px; }
   .page-loading-mark { width: 44px; height: 44px; flex-basis: 44px; border-radius: 13px; }
   .page-loading h1 { font-size: 34px; }

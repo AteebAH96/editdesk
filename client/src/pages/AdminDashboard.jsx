@@ -14,7 +14,8 @@ function getClientLabels(order) {
   const name = record?.name || order.clientName || '';
   const email = record?.email || order.clientEmail || '';
   const legacyText = typeof client === 'string' && !/^[a-f\d]{24}$/i.test(client) ? client : '';
-  return { primary: name || email || legacyText || '—', secondary: name && email ? email : '' };
+  if (!name && !email && !legacyText) return { primary: 'Client removed', secondary: 'Account no longer exists' };
+  return { primary: name || email || legacyText, secondary: name && email ? email : '' };
 }
 
 function AdminHero({ count, total }) {
@@ -103,8 +104,8 @@ export default function AdminDashboard() {
       <aside className="admin-sidebar" aria-label="Admin navigation">
         <Link to="/admin" className="sidebar-brand"><span className="brand-mark">ED</span><span>EditDesk</span></Link>
         <span className="sidebar-label">Studio</span>
-        <Link to="/admin" className="sidebar-link active"><Icon name="document" size={16} /> All orders</Link>
-        <a href="#attention" className={'sidebar-link' + (filter === 'Needs attention' ? ' active' : '')} aria-current={filter === 'Needs attention' ? 'page' : undefined} onClick={() => setFilter('Needs attention')}><Icon name="refresh" size={16} /> Needs attention</a>
+        <button type="button" className={'sidebar-link' + (filter === 'All' ? ' active' : '')} aria-current={filter === 'All' ? 'page' : undefined} onClick={() => setFilter('All')}><Icon name="document" size={16} /> All orders</button>
+        <button type="button" className={'sidebar-link' + (filter === 'Needs attention' ? ' active' : '')} aria-current={filter === 'Needs attention' ? 'page' : undefined} onClick={() => setFilter('Needs attention')}><Icon name="refresh" size={16} /> Needs attention</button>
       </aside>
 
       <div className="admin-main">
@@ -156,8 +157,8 @@ export default function AdminDashboard() {
       </div>
 
       <nav className="mobile-admin-tabs" aria-label="Admin tabs">
-        <Link className="active" to="/admin"><Icon name="document" size={16} /><span>All orders</span></Link>
-        <a href="#attention" className={filter === 'Needs attention' ? 'active' : ''} aria-current={filter === 'Needs attention' ? 'page' : undefined} onClick={() => setFilter('Needs attention')}><Icon name="refresh" size={16} /><span>Attention</span></a>
+        <button type="button" className={filter === 'All' ? 'active' : ''} onClick={() => setFilter('All')}><Icon name="document" size={16} /><span>All orders</span></button>
+        <button type="button" className={filter === 'Needs attention' ? 'active' : ''} aria-current={filter === 'Needs attention' ? 'page' : undefined} onClick={() => setFilter('Needs attention')}><Icon name="refresh" size={16} /><span>Attention</span></button>
       </nav>
     </div>
   );

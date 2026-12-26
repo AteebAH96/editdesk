@@ -10,7 +10,7 @@ function getInitialTheme() {
   } catch {
     // Keep the default theme when storage is unavailable.
   }
-  return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 export default function ThemeToggle() {
