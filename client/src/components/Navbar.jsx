@@ -1,55 +1,89 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import NotificationBell from './NotificationBell.jsx';
+import { Icon } from './UI.jsx';
+
+function AccountMenu({ user, onLogout }) {
+  return (
+    <details className="account-menu">
+      <summary aria-label="Account menu">
+        <Icon name="user" size={18} />
+        <span>Account</span>
+      </summary>
+      <div className="account-popover">
+        <div className="account-identity">
+          <strong>{user.name}</strong>
+          <span>{user.email}</span>
+        </div>
+        <Link to={user.role === 'admin' ? '/admin' : '/dashboard'}>
+          {user.role === 'admin' ? 'All orders' : 'My orders'}
+        </Link>
+        <button type="button" onClick={onLogout}>Log out</button>
+      </div>
+    </details>
+  );
+}
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   async function handleLogout() {
-    await logout();
-    navigate('/login');
+    try {
+      await logout();
+    } finally {
+      navigate('/login');
+    }
   }
 
+  const brandTarget = user ? '/' : '/welcome';
+  const isLanding = location.pathname === '/welcome';
+
   return (
-    <header className="navbar">
-      <Link to="/" className="brand">
+    <header className={'navbar' + (isLanding ? ' navbar-landing' : '')}>
+      <Link to={brandTarget} className="brand" aria-label="EditDesk home">
         <span className="brand-mark">ED</span>
         <span className="brand-name">EditDesk</span>
       </Link>
-      <nav className="nav-links">
-        <ThemeToggle />
-        <NotificationBell />
-        {user ? (
-          <>
-            {user.role === 'admin' ? (
-              <Link to="/admin">All orders</Link>
-            ) : (
-              <>
-                <Link to="/dashboard">My orders</Link>
-                <Link to="/orders/new" className="btn btn-primary btn-sm">
-                  New order
-                </Link>
-              </>
-            )}
-            <span className="nav-user">
-              {user.name} <em>({user.role})</em>
-            </span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout}>
-              Log out
-            </button>
-          </>
-        ) : (
-          <>
-            <Link to="/login">Log in</Link>
-            <Link to="/register" className="btn btn-primary btn-sm">
-              Sign up
-            </Link>
-          </>
-        )}
-      </nav>
+
+      {isLanding && !user && (
+        <nav className="nav-links public-links" aria-label="Main navigation">
+          <a href="#how-it-works">How it works</a>
+          <Link to="/login">Log in</Link>
+          <Link to="/register" className="button button-primary button-small">Create an account</Link>
+        </nav>
+      )}
+
+      {user && (
+        <nav className={'nav-links signed-in-links role-' + user.role} aria-label="Account navigation">
+          <ThemeToggle />
+          {user.role === 'admin' && <NotificationBell />}
+          {user.role === 'admin' ? (
+            <Link to="/admin" className="nav-primary-link">All orders</Link>
+          ) : (
+            <>
+              <Link to="/dashboard" className="nav-secondary-link">My orders</Link>
+              <Link to="/orders/new" className="button button-primary button-small mobile-new-project">
+                <span className="wide-label">New project</span><span className="narrow-label">New project</span>
+              </Link>
+            </>
+          )}
+          <AccountMenu user={user} onLogout={handleLogout} />
+        </nav>
+      )}
+
+      {!user && !isLanding && (
+        <nav className="nav-links public-links" aria-label="Account navigation">
+          <ThemeToggle />
+          <Link to="/login">Log in</Link>
+          <Link to="/register" className="button button-primary button-small">Sign up</Link>
+        </nav>
+      )}
+
+      {isLanding && <div className="landing-theme"><ThemeToggle /></div>}
     </header>
   );
 }
