@@ -1,31 +1,31 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import api, { apiErrorMessage } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
 import MessageThread from '../components/MessageThread.jsx';
-import { TYPE_LABELS, ALLOWED_TRANSITIONS, formatDate } from '../utils.js';
+import { Button, DeadlineMeta, Icon, Skeleton, StatusBadge, Toast } from '../components/UI.jsx';
+import { ALLOWED_TRANSITIONS, formatDate, TYPE_LABELS } from '../utils.js';
 
 export default function OrderDetail() {
   const { id } = useParams();
+  const location = useLocation();
   const { user } = useAuth();
-  const isAdmin = user && user.role === 'admin';
-
+  const isAdmin = user?.role === 'admin';
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [success, setSuccess] = useState(location.state?.created ? 'Your order has been placed.' : '');
   const [busyStatus, setBusyStatus] = useState(false);
-
   const [deliveryDraft, setDeliveryDraft] = useState('');
   const [busyDelivery, setBusyDelivery] = useState(false);
   const [editingDelivery, setEditingDelivery] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.get(`/orders/${id}`);
+      const { data } = await api.get('/orders/' + id);
       setOrder(data.order);
       setDeliveryDraft(data.order.deliveryUrl || '');
     } catch (err) {
@@ -33,19 +33,18 @@ export default function OrderDetail() {
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  async function changeStatus(next) {
+  useEffect(() => { load(); }, [load]);
+
+  async function changeStatus(status) {
     setActionError('');
+    setSuccess('');
     setBusyStatus(true);
     try {
-      const { data } = await api.patch(`/orders/${id}/status`, { status: next });
+      const { data } = await api.patch('/orders/' + id + '/status', { status });
       setOrder(data.order);
+      setSuccess('Status updated.');
     } catch (err) {
       setActionError(apiErrorMessage(err, 'Could not update status'));
     } finally {
@@ -53,16 +52,17 @@ export default function OrderDetail() {
     }
   }
 
-  async function saveDelivery(e) {
-    e.preventDefault();
+  async function saveDelivery(event) {
+    event.preventDefault();
     setActionError('');
+    setSuccess('');
     setBusyDelivery(true);
     try {
-      const { data } = await api.patch(`/orders/${id}/delivery`, {
-        deliveryUrl: deliveryDraft,
-      });
+      const { data } = await api.patch('/orders/' + id + '/delivery', { deliveryUrl: deliveryDraft.trim() });
       setOrder(data.order);
+      setDeliveryDraft(data.order.deliveryUrl || '');
       setEditingDelivery(false);
+      setSuccess('Delivery link saved.');
     } catch (err) {
       setActionError(apiErrorMessage(err, 'Could not save delivery link'));
     } finally {
@@ -71,170 +71,66 @@ export default function OrderDetail() {
   }
 
   if (loading) {
-    return (
-      <div className="page">
-        <p className="muted">Loading order…</p>
-      </div>
-    );
+    return <div className="page page-contained"><div className="detail-heading"><h1>Loading project</h1></div><Skeleton rows={4} /></div>;
   }
 
+  const backTo = isAdmin ? '/admin' : '/dashboard';
   if (error || !order) {
     return (
-      <div className="page">
-        <p className="alert alert-error">{error || 'Order not found'}</p>
-        <Link to={isAdmin ? '/admin' : '/dashboard'} className="btn btn-ghost">
-          Back to orders
-        </Link>
+      <div className="page page-contained">
+        <div className="error-panel"><p>{error || 'Order not found'}</p><Button to={backTo} variant="quiet">Back to orders</Button><Button type="button" variant="quiet" onClick={load}><Icon name="refresh" size={15} /> Retry</Button></div>
       </div>
     );
   }
 
   const nextStatuses = ALLOWED_TRANSITIONS[order.status] || [];
-  const overdue =
-    order.deadline && order.status !== 'Delivered' && new Date(order.deadline) < new Date();
 
   return (
-    <div className="page">
-      <Link to={isAdmin ? '/admin' : '/dashboard'} className="back-link">
-        ← Back to orders
-      </Link>
+    <div className="page page-contained">
+      <Link to={backTo} className="back-link"><Icon name="chevron" size={15} className="back-chevron" /> Back to orders</Link>
+      <Toast>{success}</Toast>
+      <div className="detail-heading">
+        <div><p className="page-eyebrow">Project details</p><h1>{order.title}</h1></div>
+        <StatusBadge status={order.status} showContext />
+      </div>
 
       <div className="detail-grid">
-        <div className="card detail-main">
-          <div className="order-card-top">
-            <h1>{order.title}</h1>
-            <StatusBadge status={order.status} />
-          </div>
-
-          <dl className="detail-list">
-            <div>
-              <dt>Type</dt>
-              <dd>{TYPE_LABELS[order.type] || order.type}</dd>
-            </div>
-            <div>
-              <dt>Deadline</dt>
-              <dd className={overdue ? 'overdue' : ''}>
-                {formatDate(order.deadline)}
-                {overdue ? ' — overdue' : ''}
-              </dd>
-            </div>
-            {order.client && (
-              <div>
-                <dt>Client</dt>
-                <dd>
-                  {order.client.name} ({order.client.email})
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt>Placed</dt>
-              <dd>{formatDate(order.createdAt)}</dd>
-            </div>
+        <section className="card detail-main">
+          <dl className="detail-meta">
+            <div><dt>Type</dt><dd>{TYPE_LABELS[order.type] || order.type}</dd></div>
+            <div><dt>Deadline</dt><dd><DeadlineMeta deadline={order.deadline} status={order.status} /></dd></div>
+            <div><dt>Placed</dt><dd>{formatDate(order.createdAt)}</dd></div>
+            {isAdmin && order.client && <div><dt>Client</dt><dd>{order.client.name} ({order.client.email})</dd></div>}
           </dl>
 
-          {order.description && (
-            <>
-              <h2>Brief</h2>
-              <p className="preserve">{order.description}</p>
-            </>
-          )}
+          <section className="detail-section"><h2>Brief</h2><p className="preserve">{order.description || 'No project brief provided.'}</p></section>
 
-          {order.referenceLinks && order.referenceLinks.length > 0 && (
-            <>
-              <h2>Reference links</h2>
-              <ul className="link-list">
-                {order.referenceLinks.map((link) => (
-                  <li key={link}>
-                    <a href={link} target="_blank" rel="noopener noreferrer nofollow">
-                      {link}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          <section className="detail-section">
+            <h2>Reference links</h2>
+            {order.referenceLinks?.length ? (
+              <ul className="link-list">{order.referenceLinks.map((link) => <li key={link}><a href={link} target="_blank" rel="noopener noreferrer nofollow">{link}<Icon name="arrow" size={13} /></a></li>)}</ul>
+            ) : <p>No reference links added.</p>}
+          </section>
 
-          <h2>Delivery</h2>
-          {order.deliveryUrl ? (
-            <p>
-              <a
-                href={order.deliveryUrl}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className="btn btn-primary"
-              >
-                Open delivered files
-              </a>
-            </p>
-          ) : (
-            <p className="muted">No delivery yet — you will find the download link here.</p>
-          )}
-
-          {isAdmin && (
-            <div className="admin-box">
-              <h2>Editor controls</h2>
-              {actionError && <p className="alert alert-error">{actionError}</p>}
-
-              <p className="muted small">Move status</p>
-              <div className="button-row">
-                {nextStatuses.length === 0 ? (
-                  <span className="muted small">This order is complete.</span>
-                ) : (
-                  nextStatuses.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      disabled={busyStatus}
-                      onClick={() => changeStatus(s)}
-                    >
-                      Mark: {s}
-                    </button>
-                  ))
-                )}
-              </div>
-
-              <p className="muted small">Delivery link</p>
-              {editingDelivery || !order.deliveryUrl ? (
-                <form className="inline-form" onSubmit={saveDelivery}>
-                  <input
-                    type="url"
-                    value={deliveryDraft}
-                    onChange={(e) => setDeliveryDraft(e.target.value)}
-                    placeholder="https://drive.google.com/…"
-                  />
-                  <button type="submit" className="btn btn-sm btn-primary" disabled={busyDelivery}>
-                    {busyDelivery ? 'Saving…' : 'Save'}
-                  </button>
-                  {order.deliveryUrl && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost"
-                      onClick={() => {
-                        setEditingDelivery(false);
-                        setDeliveryDraft(order.deliveryUrl);
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => setEditingDelivery(true)}
-                >
-                  Change delivery link
-                </button>
-              )}
+          <section className="detail-section">
+            <h2>Delivery</h2>
+            <div className="delivery-panel">
+              {order.deliveryUrl ? <p>Your delivered files are ready to open.</p> : <p>No delivery yet. The download link will appear here when it is ready.</p>}
+              {order.deliveryUrl && <Button href={order.deliveryUrl} target="_blank" rel="noopener noreferrer nofollow"><Icon name="video" size={15} /> Open delivered files</Button>}
             </div>
-          )}
-        </div>
+          </section>
 
-        <div className="detail-side">
-          <MessageThread orderId={order._id} />
-        </div>
+          {isAdmin && <section className="admin-controls">
+            <h2>Editor controls</h2>
+            <Toast kind="error">{actionError}</Toast>
+            <p className="control-label">Move status</p>
+            <div className="button-row">{nextStatuses.length ? nextStatuses.map((status) => <Button key={status} type="button" size="small" loading={busyStatus} disabled={busyStatus} onClick={() => changeStatus(status)}>Mark: {status}</Button>) : <span className="muted small">This order is complete.</span>}</div>
+            <p className="control-label">Delivery link</p>
+            {editingDelivery || !order.deliveryUrl ? <form className="inline-form" onSubmit={saveDelivery}><input type="url" value={deliveryDraft} onChange={(event) => setDeliveryDraft(event.target.value)} placeholder="https://drive.google.com/…" aria-label="Delivery link" /><Button type="submit" size="small" loading={busyDelivery}>Save link</Button>{order.deliveryUrl && <Button type="button" variant="quiet" size="small" onClick={() => { setEditingDelivery(false); setDeliveryDraft(order.deliveryUrl); }}>Cancel</Button>}</form> : <Button type="button" variant="quiet" size="small" onClick={() => setEditingDelivery(true)}>Change delivery link</Button>}
+          </section>}
+        </section>
+
+        <aside className="detail-side"><MessageThread orderId={order._id} /></aside>
       </div>
     </div>
   );

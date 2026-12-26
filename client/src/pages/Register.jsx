@@ -42,7 +42,7 @@ export default function Register() {
       <form className="auth-card" onSubmit={handleSubmit}>
         <p className="auth-kicker">A workspace for your next edit</p>
         <h1>Create your account</h1>
-        <p className="muted">Order edits, chat with your editor, and download deliveries.</p>
+        <p className="muted">Order edits, message your editor, and open delivered video links.</p>
         <Toast kind="error">{error}</Toast>
         <div className="auth-fields">
           <div className="field">
