@@ -21,6 +21,7 @@ function authRequired(req, res, next) {
       issuer: 'editdesk-api',
     });
     req.userId = payload.sub;
+    req.sessionVersion = payload.sv ?? 0;
     return next();
   } catch (err) {
     return res.status(401).json({ error: 'Invalid or expired token' });
@@ -31,9 +32,12 @@ function authRequired(req, res, next) {
 // than the id/role from the token.
 async function loadUser(req, res, next) {
   try {
-    const user = await User.findById(req.userId).select('+passwordChangedAt');
+    const user = await User.findById(req.userId);
     if (!user) {
       return res.status(401).json({ error: 'Account no longer exists' });
+    }
+    if ((req.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) {
+      return res.status(401).json({ error: 'Session has been signed out. Please log in again.' });
     }
     req.user = user;
     req.userRole = user.role;

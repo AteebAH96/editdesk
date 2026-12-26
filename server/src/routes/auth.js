@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -5,14 +6,15 @@ const User = require('../models/User');
 const LoginAttempt = require('../models/LoginAttempt');
 const { authRequired, loadUser } = require('../middleware/auth');
 const { cookieOptions, newCsrfToken } = require('../config/env');
-const { rateLimit } = require('../middleware/security');
+const { parseCookies, rateLimit } = require('../middleware/security');
+const { sendPasswordResetEmail } = require('../utils/notify');
 
 const router = express.Router();
 const DUMMY_PASSWORD_HASH = '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxQZ/hNf8bDnjbK1SaAJhZ7cQ2K';
 
 function signToken(user) {
   return jwt.sign(
-    { sub: user._id.toString() },
+    { sub: user._id.toString(), sv: user.sessionVersion ?? 0 },
     process.env.JWT_SECRET,
     {
       algorithm: 'HS256',
@@ -142,10 +144,10 @@ router.post('/register', authLimiter, async (req, res, next) => {
   try {
     const { name, email, password } = req.body || {};
 
-    if (!name || !name.trim()) {
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 80) {
       return res.status(400).json({ error: 'Name is required' });
     }
-    if (!isValidEmail(email)) {
+    if (typeof email !== 'string' || email.trim().length > 254 || !isValidEmail(email)) {
       return res.status(400).json({ error: 'A valid email address is required' });
     }
     if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
@@ -217,7 +219,107 @@ router.get('/me', authRequired, loadUser, (req, res) => {
   return res.json({ csrfToken, user: req.user.toSafeJSON() });
 });
 
-router.post('/logout', (req, res) => {
+// POST /api/auth/forgot-password — public. Always answers the same way so
+// the response never reveals whether an account exists for the email.
+router.post('/forgot-password', authLimiter, async (req, res, next) => {
+  try {
+    const { email } = req.body || {};
+    if (typeof email === 'string' && email.trim().length <= 254 && isValidEmail(email)) {
+      const user = await User.findOne({ email: email.trim().toLowerCase() });
+      if (user) {
+        const token = crypto.randomBytes(32).toString('base64url');
+        user.resetTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        user.resetTokenExpires = new Date(Date.now() + 60 * 60 * 1000);
+        await user.save();
+        const appUrl = (process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/$/, '');
+        if (appUrl) {
+          // Fire-and-forget: a slow/failed email must not change the response.
+          sendPasswordResetEmail(user, `${appUrl}/reset-password?token=${token}`).catch(() => {});
+        }
+      }
+    }
+    return res.json({ message: 'If an account exists for that email, a reset link has been sent.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/auth/reset-password — public, token from the emailed link.
+router.post('/reset-password', authLimiter, async (req, res, next) => {
+  try {
+    const { token, password } = req.body || {};
+    if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
+      return res.status(400).json({ error: 'Password must be 12 to 128 characters' });
+    }
+    if (typeof token !== 'string' || !token) {
+      return res.status(400).json({ error: 'Reset link is invalid or expired' });
+    }
+    const resetTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const user = await User.findOne({
+      resetTokenHash,
+      resetTokenExpires: { $gt: new Date() },
+    }).select('+resetTokenHash +resetTokenExpires');
+    if (!user) {
+      return res.status(400).json({ error: 'Reset link is invalid or expired' });
+    }
+    user.passwordHash = await bcrypt.hash(password, 12);
+    user.resetTokenHash = undefined;
+    user.resetTokenExpires = undefined;
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+    await user.save();
+    return res.json({ message: 'Password updated. Please log in with your new password.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/auth/change-password — signed-in users only.
+router.post('/change-password', authRequired, loadUser, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || !currentPassword) {
+      return res.status(400).json({ error: 'Current password is required' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 12 || newPassword.length > 128) {
+      return res.status(400).json({ error: 'Password must be 12 to 128 characters' });
+    }
+    if (newPassword === currentPassword) {
+      return res.status(400).json({ error: 'New password must be different from the current one' });
+    }
+    const user = await User.findById(req.userId).select('+passwordHash');
+    const ok = user && (await bcrypt.compare(currentPassword, user.passwordHash));
+    if (!ok) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    user.passwordHash = await bcrypt.hash(newPassword, 12);
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+    await user.save();
+    // Reissue the session for this device; every other device is signed out.
+    return res.json({ csrfToken: establishSession(res, user), user: user.toSafeJSON() });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/logout', async (req, res) => {
+  // Revoke the session server-side so the token dies everywhere, not just
+  // in this browser. Best-effort: cookies are cleared either way.
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ')
+      ? header.slice(7)
+      : parseCookies(req.headers.cookie).editdesk_session;
+    if (token) {
+      const payload = jwt.verify(token, process.env.JWT_SECRET, {
+        algorithms: ['HS256'],
+        audience: 'editdesk-web',
+        issuer: 'editdesk-api',
+      });
+      await User.updateOne({ _id: payload.sub }, { $inc: { sessionVersion: 1 } });
+    }
+  } catch {
+    // Invalid/expired token: nothing to revoke.
+  }
   const { maxAge, ...options } = cookieOptions(true);
   res.clearCookie('editdesk_session', options);
   const { maxAge: csrfMaxAge, ...csrfOptions } = cookieOptions(false);

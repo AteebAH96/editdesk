@@ -20,6 +20,7 @@ function AccountMenu({ user, onLogout }) {
         <Link to={user.role === 'admin' ? '/admin' : '/dashboard'}>
           {user.role === 'admin' ? 'All orders' : 'My orders'}
         </Link>
+        <Link to="/change-password">Change password</Link>
         <button type="button" onClick={onLogout}>Log out</button>
       </div>
     </details>

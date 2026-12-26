@@ -30,7 +30,7 @@ function parseCookies(header = '') {
 
 function csrfProtection(req, res, next) {
   const sessionBootstrap = req.method === 'POST' &&
-    ['/api/auth/login', '/api/auth/register'].includes(req.path);
+    ['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'].includes(req.path);
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.headers.authorization || sessionBootstrap) return next();
   const cookies = parseCookies(req.headers.cookie);
   const headerToken = req.get('x-csrf-token') || '';

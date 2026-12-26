@@ -15,6 +15,10 @@
 ## Implemented controls
 
 - HttpOnly, Secure production session cookie; CSRF token on state-changing cookie requests.
+- Server-side session revocation: logout, password change, and password reset bump the
+  user's session version, so previously issued JWTs stop working on every device.
+- Password reset via a single-use, hashed, 1-hour email token; the forgot-password
+  endpoint answers identically whether or not the account exists.
 - JWT algorithm, issuer, and audience pinning; current roles loaded from MongoDB on every request.
 - Server-side owner/admin checks on every order and message route.
 - Per-account authentication throttling plus global API throttling.

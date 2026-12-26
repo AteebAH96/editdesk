@@ -61,6 +61,7 @@ export default function Login() {
         <Button type="submit" className="button-block auth-submit" loading={busy}>
           {busy ? 'Logging in…' : 'Log in'}
         </Button>
+        <p className="auth-switch"><Link to="/forgot-password">Forgot password?</Link></p>
         <p className="auth-switch">No account yet? <Link to="/register">Create one</Link></p>
       </form>
     </div>

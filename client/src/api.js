@@ -26,7 +26,9 @@ api.interceptors.response.use(
       err.response.status === 401 &&
       !isPublicLanding &&
       !path.startsWith('/login') &&
-      !path.startsWith('/register')
+      !path.startsWith('/register') &&
+      !path.startsWith('/forgot-password') &&
+      !path.startsWith('/reset-password')
     ) {
       csrfToken = null;
       window.location.href = '/login';

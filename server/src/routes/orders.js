@@ -106,7 +106,7 @@ async function findOrderFor(req, res) {
     res.status(404).json({ error: 'Order not found' });
     return null;
   }
-  if (req.user.role !== 'admin' && order.client._id.toString() !== req.userId) {
+  if (req.user.role !== 'admin' && order.client?._id?.toString() !== req.userId) {
     res.status(404).json({ error: 'Order not found' });
     return null;
   }
