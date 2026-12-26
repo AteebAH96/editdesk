@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiErrorMessage } from '../api.js';
+import { Button, PasswordField, Toast } from '../components/UI.jsx';
 
 export default function Register() {
   const { register } = useAuth();
@@ -13,8 +14,9 @@ export default function Register() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (busy) return;
     setError('');
     if (password !== confirm) {
       setError('Passwords do not match');
@@ -36,68 +38,61 @@ export default function Register() {
   }
 
   return (
-    <div className="page auth-page">
-      <form className="card auth-card" onSubmit={handleSubmit}>
+    <div className="auth-page page">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <p className="auth-kicker">A workspace for your next edit</p>
         <h1>Create your account</h1>
         <p className="muted">Order edits, chat with your editor, and download deliveries.</p>
-
-        {error && <p className="alert alert-error">{error}</p>}
-
-        <label className="field">
-          <span>Name</span>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            autoComplete="name"
-            placeholder="Your full name"
-          />
-        </label>
-
-        <label className="field">
-          <span>Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            placeholder="you@example.com"
-          />
-        </label>
-
-        <label className="field">
-          <span>Password</span>
-          <input
-            type="password"
+        <Toast kind="error">{error}</Toast>
+        <div className="auth-fields">
+          <div className="field">
+            <label htmlFor="register-name">Name</label>
+            <input
+              id="register-name"
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+              maxLength={80}
+              autoComplete="name"
+              placeholder="Your full name"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="register-email">Email</label>
+            <input
+              id="register-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              autoComplete="email"
+              placeholder="you@example.com"
+            />
+          </div>
+          <PasswordField
+            id="register-password"
+            label="Password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
+            onChange={(event) => setPassword(event.target.value)}
             autoComplete="new-password"
             placeholder="At least 12 characters"
+            minLength={12}
           />
-        </label>
-
-        <label className="field">
-          <span>Confirm password</span>
-          <input
-            type="password"
+          <PasswordField
+            id="register-confirm"
+            label="Confirm password"
             value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            required
+            onChange={(event) => setConfirm(event.target.value)}
             autoComplete="new-password"
             placeholder="Repeat your password"
+            minLength={12}
           />
-        </label>
-
-        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+        </div>
+        <Button type="submit" className="button-block auth-submit" loading={busy}>
           {busy ? 'Creating account…' : 'Sign up'}
-        </button>
-
-        <p className="muted small center">
-          Already have an account? <Link to="/login">Log in</Link>
-        </p>
+        </Button>
+        <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>
       </form>
     </div>
   );
