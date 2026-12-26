@@ -1,23 +1,27 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiErrorMessage } from '../api.js';
+import { Button, PasswordField, Toast } from '../components/UI.jsx';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (busy) return;
     setError('');
     setBusy(true);
     try {
       const user = await login(email.trim(), password);
-      navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
+      const requestedPath = location.state?.from?.pathname;
+      navigate(requestedPath || (user.role === 'admin' ? '/admin' : '/dashboard'), { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not log in'));
     } finally {
@@ -26,44 +30,38 @@ export default function Login() {
   }
 
   return (
-    <div className="page auth-page">
-      <form className="card auth-card" onSubmit={handleSubmit}>
+    <div className="auth-page page">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <p className="auth-kicker">Welcome to EditDesk</p>
         <h1>Welcome back</h1>
         <p className="muted">Log in to track your edits from brief to delivery.</p>
-
-        {error && <p className="alert alert-error">{error}</p>}
-
-        <label className="field">
-          <span>Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            placeholder="you@example.com"
-          />
-        </label>
-
-        <label className="field">
-          <span>Password</span>
-          <input
-            type="password"
+        <Toast kind="error">{error}</Toast>
+        <div className="auth-fields">
+          <div className="field">
+            <label htmlFor="login-email">Email</label>
+            <input
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              autoComplete="email"
+              placeholder="you@example.com"
+            />
+          </div>
+          <PasswordField
+            id="login-password"
+            label="Password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
+            onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
-            placeholder="••••••••"
+            placeholder="Enter your password"
           />
-        </label>
-
-        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+        </div>
+        <Button type="submit" className="button-block auth-submit" loading={busy}>
           {busy ? 'Logging in…' : 'Log in'}
-        </button>
-
-        <p className="muted small center">
-          No account yet? <Link to="/register">Create one</Link>
-        </p>
+        </Button>
+        <p className="auth-switch">No account yet? <Link to="/register">Create one</Link></p>
       </form>
     </div>
   );
