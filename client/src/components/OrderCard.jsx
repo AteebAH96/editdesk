@@ -1,30 +1,34 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import StatusBadge from './StatusBadge.jsx';
-import { TYPE_LABELS, formatDate } from '../utils.js';
+import { TYPE_LABELS } from '../utils.js';
+import { DeadlineMeta, StatusBadge, UpdatedMeta } from './UI.jsx';
 
-export default function OrderCard({ order }) {
-  const overdue =
-    order.deadline && order.status !== 'Delivered' && new Date(order.deadline) < new Date();
-
+export default function OrderCard({ order, showClient = false }) {
   return (
-    <Link to={`/orders/${order._id}`} className="card order-card">
+    <Link to={'/orders/' + order._id} className="order-card">
       <div className="order-card-top">
-        <h3>{order.title}</h3>
-        <StatusBadge status={order.status} />
+        <div className="order-card-title">
+          <h3>{order.title}</h3>
+          <span className="type-label">{TYPE_LABELS[order.type] || order.type}</span>
+        </div>
+        <StatusBadge status={order.status} showContext />
       </div>
-      <div className="order-card-meta">
-        <span className="chip">{TYPE_LABELS[order.type] || order.type}</span>
-        {order.deadline && (
-          <span className={overdue ? 'deadline overdue' : 'deadline'}>
-            Due {formatDate(order.deadline)}
-            {overdue ? ' — overdue' : ''}
-          </span>
-        )}
-      </div>
-      {order.client && order.client.name && (
-        <p className="muted small">Client: {order.client.name}</p>
+      {showClient && order.client && (
+        <p className="order-card-client">
+          {order.client.name}
+          {order.client.email && <span>{order.client.email}</span>}
+        </p>
       )}
+      <div className="order-card-bottom">
+        <div>
+          <span className="card-meta-label">Deadline</span>
+          <DeadlineMeta deadline={order.deadline} />
+        </div>
+        <div>
+          <span className="card-meta-label">Updated</span>
+          <UpdatedMeta value={order.updatedAt} />
+        </div>
+      </div>
     </Link>
   );
 }
