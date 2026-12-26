@@ -22,7 +22,7 @@ export default function OrderCard({ order, showClient = false }) {
       <div className="order-card-bottom">
         <div>
           <span className="card-meta-label">Deadline</span>
-          <DeadlineMeta deadline={order.deadline} />
+          <DeadlineMeta deadline={order.deadline} status={order.status} />
         </div>
         <div>
           <span className="card-meta-label">Updated</span>

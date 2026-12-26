@@ -10,11 +10,12 @@ import AdminDashboard from './pages/AdminDashboard.jsx';
 import OrderDetail from './pages/OrderDetail.jsx';
 import NewOrder from './pages/NewOrder.jsx';
 import Landing from './pages/Landing.jsx';
+import { PageLoading } from './components/UI.jsx';
 
-function RoleHome() {
+function HomeRoute() {
   const { user, initializing } = useAuth();
-  if (initializing) return <div className="page page-contained"><div className="page-intro"><p className="eyebrow">EditDesk</p><h1>Opening your workspace</h1></div></div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (initializing) return <PageLoading message="Opening your workspace" />;
+  if (!user) return <Landing />;
   return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace />;
 }
 
@@ -34,22 +35,16 @@ function NotFound() {
 
 export default function App() {
   const location = useLocation();
+  const isLanding = location.pathname === '/' || location.pathname === '/welcome';
   return (
     <div className="app">
       <Navbar />
       <main className="main">
         <Routes>
-          <Route path="/welcome" element={<Landing />} />
+          <Route path="/welcome" element={<Navigate to="/" replace />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <RoleHome />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/" element={<HomeRoute />} />
           <Route
             path="/dashboard"
             element={
@@ -85,7 +80,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-      {location.pathname !== '/welcome' && (
+      {!isLanding && (
         <footer className="footer"><span className="muted small">EditDesk — from brief to final cut.</span></footer>
       )}
     </div>

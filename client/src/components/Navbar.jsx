@@ -27,7 +27,7 @@ function AccountMenu({ user, onLogout }) {
 }
 
 export default function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, initializing, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -39,25 +39,31 @@ export default function Navbar() {
     }
   }
 
-  const brandTarget = user ? '/' : '/welcome';
-  const isLanding = location.pathname === '/welcome';
+  const brandTarget = '/';
+  const isLanding = location.pathname === '/' || location.pathname === '/welcome';
+  const isAdminPanel = !initializing && user?.role === 'admin' && location.pathname === '/admin';
 
   return (
-    <header className={'navbar' + (isLanding ? ' navbar-landing' : '')}>
+    <header className={'navbar' + (isLanding ? ' navbar-landing' : '') + (isAdminPanel ? ' navbar-admin' : '') + (initializing ? ' navbar-loading' : '')}>
       <Link to={brandTarget} className="brand" aria-label="EditDesk home">
         <span className="brand-mark">ED</span>
         <span className="brand-name">EditDesk</span>
       </Link>
 
-      {isLanding && !user && (
-        <nav className="nav-links public-links" aria-label="Main navigation">
-          <a href="#how-it-works">How it works</a>
-          <Link to="/login">Log in</Link>
-          <Link to="/register" className="button button-primary button-small">Create an account</Link>
-        </nav>
+      {initializing && <span className="navbar-loading-label" role="status">Restoring your workspace</span>}
+
+      {isLanding && !user && !initializing && (
+        <div className="landing-nav-group">
+          <nav className="nav-links public-links" aria-label="Main navigation">
+            <a href="#how-it-works">How it works</a>
+            <Link to="/login">Log in</Link>
+            <Link to="/register" className="button button-primary button-small">Create an account</Link>
+          </nav>
+          <div className="landing-theme"><ThemeToggle /></div>
+        </div>
       )}
 
-      {user && (
+      {user && !initializing && (
         <nav className={'nav-links signed-in-links role-' + user.role} aria-label="Account navigation">
           <ThemeToggle />
           {user.role === 'admin' && <NotificationBell />}
@@ -75,7 +81,7 @@ export default function Navbar() {
         </nav>
       )}
 
-      {!user && !isLanding && (
+      {!user && !initializing && !isLanding && (
         <nav className="nav-links public-links" aria-label="Account navigation">
           <ThemeToggle />
           <Link to="/login">Log in</Link>
@@ -83,7 +89,6 @@ export default function Navbar() {
         </nav>
       )}
 
-      {isLanding && <div className="landing-theme"><ThemeToggle /></div>}
     </header>
   );
 }

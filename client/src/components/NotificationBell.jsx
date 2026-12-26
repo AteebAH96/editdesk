@@ -3,22 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatDate } from '../utils.js';
+import { getNotificationsReadAt, markNotificationsRead, subscribeToNotificationReads } from '../utils/notifications.js';
 
-const SEEN_KEY = 'editdesk-notif-seen';
 const POLL_MS = 30000; // check for new orders every 30 seconds
-
-function getSeenAt() {
-  try {
-    return Number(window.localStorage.getItem(SEEN_KEY) || 0);
-  } catch {
-    return 0;
-  }
-}
 
 export default function NotificationBell() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [fresh, setFresh] = useState([]);
+  const [readAt, setReadAt] = useState(0);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
 
@@ -26,13 +19,17 @@ export default function NotificationBell() {
   useEffect(() => {
     if (!user || user.role !== 'admin') return;
     let alive = true;
+    const userId = user.id;
+    const storedReadAt = getNotificationsReadAt(userId);
+    const initialReadAt = storedReadAt || Date.now();
+    if (!storedReadAt) markNotificationsRead(userId);
+    setReadAt(initialReadAt);
     async function poll() {
       try {
         const { data } = await api.get('/orders', { params: { limit: 25 } });
         if (!alive) return;
-        const seen = getSeenAt();
         const orders = data.orders || [];
-        setFresh(orders.filter((o) => new Date(o.createdAt).getTime() > seen));
+        setFresh(orders.filter((order) => order.status !== 'Delivered' && new Date(order.createdAt).getTime() > initialReadAt));
       } catch {
         /* silent — bell just stays quiet on network errors */
       }
@@ -44,6 +41,10 @@ export default function NotificationBell() {
       clearInterval(id);
     };
   }, [user]);
+
+  useEffect(() => subscribeToNotificationReads((event) => {
+    if (event.detail?.userId === user?.id) setReadAt(event.detail.readAt);
+  }), [user?.id]);
 
   // Close the dropdown on outside click.
   useEffect(() => {
@@ -60,17 +61,19 @@ export default function NotificationBell() {
     setOpen(true);
     // Mark as seen once the admin has looked — badge clears, list stays visible.
     try {
-      window.localStorage.setItem(SEEN_KEY, String(Date.now()));
+      setReadAt(markNotificationsRead(user.id));
     } catch {
       /* ignore */
     }
-    setTimeout(() => setFresh([]), 1200);
   }
 
   function goToOrder(id) {
     setOpen(false);
+    setReadAt(markNotificationsRead(user.id));
     navigate(`/orders/${id}`);
   }
+
+  const unreadCount = fresh.filter((order) => new Date(order.createdAt).getTime() > readAt).length;
 
   return (
     <div className="notif-wrap" ref={wrapRef}>
@@ -78,7 +81,7 @@ export default function NotificationBell() {
         type="button"
         className="notif-bell"
         onClick={() => (open ? setOpen(false) : openDropdown())}
-        aria-label={fresh.length ? `${fresh.length} new orders` : 'Notifications'}
+        aria-label={unreadCount ? `${unreadCount} new orders` : 'Notifications'}
         title="Notifications"
       >
         <span className="notif-bell-icon" aria-hidden="true">
@@ -87,9 +90,9 @@ export default function NotificationBell() {
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />
           </svg>
         </span>
-        {fresh.length > 0 && (
+        {unreadCount > 0 && (
           <span className="notif-badge" aria-hidden="true">
-            {fresh.length > 9 ? '9+' : fresh.length}
+            {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>

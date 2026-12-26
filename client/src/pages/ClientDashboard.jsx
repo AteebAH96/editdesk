@@ -51,7 +51,6 @@ function HeroAction({ orders }) {
         <h2>Your work, in one place</h2>
         <p>Check each project’s status, deadline and conversation below.</p>
       </div>
-      <Button to="/orders/new"><Icon name="plus" size={16} /> New project</Button>
     </section>
   );
 }
@@ -73,7 +72,7 @@ function OrdersTable({ orders }) {
               <span className="table-secondary">{TYPE_LABELS[order.type] || order.type}</span>
             </td>
             <td><StatusBadge status={order.status} showContext /></td>
-            <td><DeadlineMeta deadline={order.deadline} /></td>
+            <td><DeadlineMeta deadline={order.deadline} status={order.status} /></td>
             <td className="updated-cell"><UpdatedMeta value={order.updatedAt} /></td>
           </tr>
         ))}
@@ -112,7 +111,7 @@ export default function ClientDashboard() {
           <h1 className="page-title">My orders</h1>
           <p className="page-subtitle">Every edit you have requested, from brief to delivery.</p>
         </div>
-        <Button to="/orders/new"><Icon name="plus" size={16} /> New project</Button>
+        {orders.length > 0 && <Button to="/orders/new"><Icon name="plus" size={16} /> New project</Button>}
       </div>
 
       {!loading && !error && <HeroAction orders={orders} />}
@@ -126,7 +125,7 @@ export default function ClientDashboard() {
 
       <div className="section-row">
         <h2>My orders</h2>
-        {!loading && !error && <span className="section-count" aria-live="polite">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</span>}
+        {!loading && !error && orders.length > 0 && <span className="section-count" aria-live="polite">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</span>}
       </div>
 
       {loading ? (

@@ -25,6 +25,12 @@ const FLOW = [
   },
 ];
 
+const SAMPLE_PROJECTS = [
+  { title: 'Product launch reel', type: 'Social / 30 sec', status: 'In Progress', deadline: 'Aug 18' },
+  { title: 'Studio brand story', type: 'Brand film', status: 'In Review', deadline: 'Aug 22' },
+  { title: 'Weekend campaign', type: 'Promo / 15 sec', status: 'Delivered', deadline: 'Aug 24' },
+];
+
 export default function Landing() {
   return (
     <div className="landing">
@@ -56,23 +62,26 @@ export default function Landing() {
           <div className="preview-content">
             <div className="preview-title-row">
               <h2>My orders</h2>
-              <span>0 orders</span>
+              <span className="preview-sample-label">Sample projects</span>
             </div>
-            <p className="preview-caption">Every edit, from brief to delivery.</p>
+            <p className="preview-caption">Example projects shown for preview.</p>
             <div className="preview-table-head" aria-hidden="true">
               <span>Project</span><span>Status</span><span>Deadline</span>
             </div>
-            <div className="preview-empty">
-              <span className="preview-icon"><Icon name="document" size={19} /></span>
-              <strong>No orders yet</strong>
-              <p>Your projects will appear here with their current status and deadline.</p>
-              <Button to="/register" size="small">New project</Button>
+            <div className="preview-project-list" aria-label="Sample projects">
+              {SAMPLE_PROJECTS.map((project) => (
+                <div className="preview-project" key={project.title}>
+                  <span className="preview-project-name"><strong>{project.title}</strong><small>{project.type}</small></span>
+                  <span className={'preview-status preview-status-' + project.status.toLowerCase().replace(' ', '-')}>{project.status}</span>
+                  <time>{project.deadline}</time>
+                </div>
+              ))}
             </div>
             <div className="preview-flow" aria-label="Project statuses">
-              <span><i />Pending</span><b aria-hidden="true">/</b>
-              <span>In Progress</span><b aria-hidden="true">/</b>
-              <span>In Review</span><b aria-hidden="true">/</b>
-              <span>Delivered</span>
+              <span className="preview-stage preview-status-pending"><i />Pending</span>
+              <span className="preview-stage preview-status-in-progress"><i />In Progress</span>
+              <span className="preview-stage preview-status-in-review"><i />In Review</span>
+              <span className="preview-stage preview-status-delivered"><i />Delivered</span>
             </div>
           </div>
         </div>
@@ -106,7 +115,10 @@ export default function Landing() {
           <h2>Ready to start a project?</h2>
           <p>Create an account to send your brief and follow the edit.</p>
         </div>
-        <Button to="/register">Create an account <Icon name="arrow" size={16} /></Button>
+        <div className="landing-end-actions">
+          <Button to="/register">Create an account <Icon name="arrow" size={16} /></Button>
+          <Button to="/login" variant="quiet">Log in</Button>
+        </div>
       </section>
       <p className="landing-footer">EditDesk — from brief to final cut.</p>
     </div>

@@ -3,8 +3,9 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import api, { apiErrorMessage } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import MessageThread from '../components/MessageThread.jsx';
-import { Button, DeadlineMeta, Icon, Skeleton, StatusBadge, Toast } from '../components/UI.jsx';
+import { Button, DeadlineMeta, Icon, StatusBadge, Toast } from '../components/UI.jsx';
 import { ALLOWED_TRANSITIONS, formatDate, TYPE_LABELS } from '../utils.js';
+import { markNotificationsRead } from '../utils/notifications.js';
 
 export default function OrderDetail() {
   const { id } = useParams();
@@ -36,6 +37,10 @@ export default function OrderDetail() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (isAdmin && user?.id && order?._id) markNotificationsRead(user.id);
+  }, [isAdmin, order?._id, user?.id]);
 
   async function changeStatus(status) {
     setActionError('');
@@ -71,7 +76,24 @@ export default function OrderDetail() {
   }
 
   if (loading) {
-    return <div className="page page-contained"><div className="detail-heading"><h1>Loading project</h1></div><Skeleton rows={4} /></div>;
+    return (
+      <div className="page page-contained detail-loading">
+        <span className="detail-back-skeleton" aria-hidden="true" />
+        <div className="detail-heading">
+          <div className="detail-title-skeleton"><i /><i /></div>
+          <span className="detail-status-skeleton" />
+        </div>
+        <div className="detail-grid">
+          <section className="card detail-main detail-main-skeleton" aria-label="Loading project details">
+            <div className="detail-meta-skeleton"><i /><i /><i /></div>
+            <div className="detail-section-skeleton"><i /><i /><i /></div>
+            <div className="detail-section-skeleton"><i /><i /></div>
+            <div className="detail-section-skeleton"><i /><i /></div>
+          </section>
+          <aside className="thread-skeleton" aria-label="Loading messages"><div /><div /><div /></aside>
+        </div>
+      </div>
+    );
   }
 
   const backTo = isAdmin ? '/admin' : '/dashboard';
@@ -84,6 +106,7 @@ export default function OrderDetail() {
   }
 
   const nextStatuses = ALLOWED_TRANSITIONS[order.status] || [];
+  const canOpenDelivery = Boolean(order.deliveryUrl && (isAdmin || order.status === 'In Review' || order.status === 'Delivered'));
 
   return (
     <div className="page page-contained">
@@ -115,8 +138,8 @@ export default function OrderDetail() {
           <section className="detail-section">
             <h2>Delivery</h2>
             <div className="delivery-panel">
-              {order.deliveryUrl ? <p>Your delivered files are ready to open.</p> : <p>No delivery yet. The download link will appear here when it is ready.</p>}
-              {order.deliveryUrl && <Button href={order.deliveryUrl} target="_blank" rel="noopener noreferrer nofollow"><Icon name="video" size={15} /> Open delivered files</Button>}
+              {canOpenDelivery ? <p>Your delivered files are ready to open.</p> : <p>The delivery link will appear here when it is ready.</p>}
+              {canOpenDelivery && <Button href={order.deliveryUrl} target="_blank" rel="noopener noreferrer nofollow"><Icon name="video" size={15} /> Open delivered files</Button>}
             </div>
           </section>
 

@@ -8,6 +8,15 @@ import { ORDER_STATUSES, TYPE_LABELS } from '../utils.js';
 const ATTENTION_STATUSES = ['Pending', 'In Review'];
 const FILTERS = ['All', 'Needs attention', ...ORDER_STATUSES];
 
+function getClientLabels(order) {
+  const client = order.client;
+  const record = client && typeof client === 'object' ? client : null;
+  const name = record?.name || order.clientName || '';
+  const email = record?.email || order.clientEmail || '';
+  const legacyText = typeof client === 'string' && !/^[a-f\d]{24}$/i.test(client) ? client : '';
+  return { primary: name || email || legacyText || '—', secondary: name && email ? email : '' };
+}
+
 function AdminHero({ count, total }) {
   if (count > 0) {
     return (
@@ -40,21 +49,22 @@ function AdminTable({ orders }) {
       <tbody>
         {orders.length === 0 ? (
           <tr><td className="table-empty-cell" colSpan="5"><div className="admin-empty"><EmptyState title="Nothing to review" description="No orders match this filter yet." /></div></td></tr>
-        ) : orders.map((order) => (
-          <tr key={order._id}>
+        ) : orders.map((order) => {
+          const client = getClientLabels(order);
+          return <tr key={order._id}>
             <td>
               <Link className="order-row-link cell-title" to={'/orders/' + order._id}>{order.title}</Link>
               <span className="table-secondary">{TYPE_LABELS[order.type] || order.type}</span>
             </td>
             <td className="client-cell">
-              <span>{order.client?.name || '—'}</span>
-              {order.client?.email && <span className="table-secondary">{order.client.email}</span>}
+              <span>{client.primary}</span>
+              {client.secondary && <span className="table-secondary">{client.secondary}</span>}
             </td>
             <td><StatusBadge status={order.status} showContext /></td>
-            <td><DeadlineMeta deadline={order.deadline} /></td>
+            <td><DeadlineMeta deadline={order.deadline} status={order.status} /></td>
             <td><UpdatedMeta value={order.updatedAt} /></td>
-          </tr>
-        ))}
+          </tr>;
+        })}
       </tbody>
     </table>
   );
@@ -94,7 +104,7 @@ export default function AdminDashboard() {
         <Link to="/admin" className="sidebar-brand"><span className="brand-mark">ED</span><span>EditDesk</span></Link>
         <span className="sidebar-label">Studio</span>
         <Link to="/admin" className="sidebar-link active"><Icon name="document" size={16} /> All orders</Link>
-        <a href="#attention" className="sidebar-link"><Icon name="refresh" size={16} /> Needs attention</a>
+        <a href="#attention" className={'sidebar-link' + (filter === 'Needs attention' ? ' active' : '')} aria-current={filter === 'Needs attention' ? 'page' : undefined} onClick={() => setFilter('Needs attention')}><Icon name="refresh" size={16} /> Needs attention</a>
       </aside>
 
       <div className="admin-main">
@@ -147,7 +157,7 @@ export default function AdminDashboard() {
 
       <nav className="mobile-admin-tabs" aria-label="Admin tabs">
         <Link className="active" to="/admin"><Icon name="document" size={16} /><span>All orders</span></Link>
-        <a href="#attention"><Icon name="refresh" size={16} /><span>Attention</span></a>
+        <a href="#attention" className={filter === 'Needs attention' ? 'active' : ''} aria-current={filter === 'Needs attention' ? 'page' : undefined} onClick={() => setFilter('Needs attention')}><Icon name="refresh" size={16} /><span>Attention</span></a>
       </nav>
     </div>
   );

@@ -136,6 +136,9 @@ export function StatusBadge({ status, showContext = false }) {
 
 export function DeadlineMeta({ deadline, status, compact = false }) {
   if (!deadline) return <span className="muted">—</span>;
+  if (status === 'Delivered') {
+    return <span className="deadline-meta is-delivered"><time dateTime={new Date(deadline).toISOString()}>{formatDate(deadline)}</time></span>;
+  }
   const relative = formatRelativeDeadline(deadline);
   return (
     <span className={'deadline-meta' + (relative.startsWith('Overdue') ? ' is-overdue' : '')}>
@@ -173,6 +176,18 @@ export function Skeleton({ rows = 3, className = '' }) {
         </div>
       ))}
     </div>
+  );
+}
+
+export function PageLoading({ message = 'Opening your workspace' }) {
+  return (
+    <section className="page-loading" role="status" aria-live="polite">
+      <span className="page-loading-mark" aria-hidden="true"><Icon name="document" size={20} /></span>
+      <div>
+        <p className="page-eyebrow">EditDesk</p>
+        <h1>{message}</h1>
+      </div>
+    </section>
   );
 }
 

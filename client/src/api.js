@@ -20,9 +20,11 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     const path = window.location.pathname;
+    const isPublicLanding = path === '/' || path === '/welcome';
     if (
       err.response &&
       err.response.status === 401 &&
+      !isPublicLanding &&
       !path.startsWith('/login') &&
       !path.startsWith('/register')
     ) {
