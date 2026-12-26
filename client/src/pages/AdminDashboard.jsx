@@ -1,9 +1,64 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api, { apiErrorMessage } from '../api.js';
 import OrderCard from '../components/OrderCard.jsx';
-import { ORDER_STATUSES } from '../utils.js';
+import { Button, DeadlineMeta, EmptyState, Icon, Skeleton, StatusBadge, UpdatedMeta } from '../components/UI.jsx';
+import { ORDER_STATUSES, TYPE_LABELS } from '../utils.js';
 
-const FILTERS = ['All', ...ORDER_STATUSES];
+const ATTENTION_STATUSES = ['Pending', 'In Review'];
+const FILTERS = ['All', 'Needs attention', ...ORDER_STATUSES];
+
+function AdminHero({ count, total }) {
+  if (count > 0) {
+    return (
+      <div className="attention-summary" id="attention">
+        <span className="attention-number">{count}</span>
+        <p className="attention-label">
+          {count === 1 ? 'Project needs attention' : 'Projects need attention'}
+          <span>Pending + In Review</span>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="attention-empty" id="attention">
+      <h2>No projects need attention</h2>
+      <p>{total === 0 ? 'New client orders will appear here.' : 'There are no Pending or In Review projects right now.'}</p>
+    </div>
+  );
+}
+
+function AdminTable({ orders }) {
+  return (
+    <table className="admin-table">
+      <colgroup>
+        <col style={{ width: '28%' }} /><col style={{ width: '18%' }} />
+        <col style={{ width: '21%' }} /><col style={{ width: '17%' }} /><col style={{ width: '16%' }} />
+      </colgroup>
+      <thead><tr><th>Project</th><th>Client</th><th>Status &amp; context</th><th>Deadline</th><th>Updated</th></tr></thead>
+      <tbody>
+        {orders.length === 0 ? (
+          <tr><td className="table-empty-cell" colSpan="5"><div className="admin-empty"><EmptyState title="Nothing to review" description="No orders match this filter yet." /></div></td></tr>
+        ) : orders.map((order) => (
+          <tr key={order._id}>
+            <td>
+              <Link className="order-row-link cell-title" to={'/orders/' + order._id}>{order.title}</Link>
+              <span className="table-secondary">{TYPE_LABELS[order.type] || order.type}</span>
+            </td>
+            <td className="client-cell">
+              <span>{order.client?.name || '—'}</span>
+              {order.client?.email && <span className="table-secondary">{order.client.email}</span>}
+            </td>
+            <td><StatusBadge status={order.status} showContext /></td>
+            <td><DeadlineMeta deadline={order.deadline} /></td>
+            <td><UpdatedMeta value={order.updatedAt} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 export default function AdminDashboard() {
   const [orders, setOrders] = useState([]);
@@ -11,65 +66,89 @@ export default function AdminDashboard() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('All');
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const params = filter === 'All' ? {} : { status: filter };
-        const { data } = await api.get('/orders', { params });
-        setOrders(data.orders);
-      } catch (err) {
-        setError(apiErrorMessage(err, 'Could not load orders'));
-      } finally {
-        setLoading(false);
-      }
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.get('/orders');
+      setOrders(data.orders || []);
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not load orders'));
+    } finally {
+      setLoading(false);
     }
-    load();
-  }, [filter]);
+  }, []);
 
-  const counts = orders.length;
+  useEffect(() => { load(); }, [load]);
+
+  const attentionCount = orders.filter((order) => ATTENTION_STATUSES.includes(order.status)).length;
+  const visibleOrders = useMemo(() => {
+    if (filter === 'All') return orders;
+    if (filter === 'Needs attention') return orders.filter((order) => ATTENTION_STATUSES.includes(order.status));
+    return orders.filter((order) => order.status === filter);
+  }, [filter, orders]);
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <div>
-          <h1>All orders</h1>
-          <p className="muted">
-            {loading ? 'Loading…' : `${counts} order${counts === 1 ? '' : 's'} shown`}
-          </p>
+    <div className="admin-layout page">
+      <aside className="admin-sidebar" aria-label="Admin navigation">
+        <Link to="/admin" className="sidebar-brand"><span className="brand-mark">ED</span><span>EditDesk</span></Link>
+        <span className="sidebar-label">Studio</span>
+        <Link to="/admin" className="sidebar-link active"><Icon name="document" size={16} /> All orders</Link>
+        <a href="#attention" className="sidebar-link"><Icon name="refresh" size={16} /> Needs attention</a>
+      </aside>
+
+      <div className="admin-main">
+        <div className="admin-heading-row">
+          <div>
+            <p className="page-eyebrow">Studio / Project queue</p>
+            <h1 className="page-title">All orders</h1>
+            <p className="page-subtitle">Every client project, in one working view.</p>
+          </div>
+          {!loading && !error && <AdminHero count={attentionCount} total={orders.length} />}
         </div>
-      </div>
 
-      <div className="filter-row" role="group" aria-label="Filter by status">
-        {FILTERS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setFilter(f)}
-          >
-            {f}
-          </button>
-        ))}
-      </div>
-
-      {error && <p className="alert alert-error">{error}</p>}
-
-      {loading ? (
-        <p className="muted">Loading orders…</p>
-      ) : orders.length === 0 ? (
-        <div className="card empty-state">
-          <h2>Nothing here</h2>
-          <p className="muted">No orders match this filter yet.</p>
-        </div>
-      ) : (
-        <div className="order-grid">
-          {orders.map((order) => (
-            <OrderCard key={order._id} order={order} />
+        <div className="filter-row" role="group" aria-label="Filter orders">
+          {FILTERS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={'filter-button' + (filter === value ? ' active' : '')}
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {value}
+            </button>
           ))}
         </div>
-      )}
+
+        {error && (
+          <div className="error-panel" role="alert">
+            <p>{error}</p>
+            <Button onClick={load} variant="quiet" size="small"><Icon name="refresh" size={15} /> Retry</Button>
+          </div>
+        )}
+
+        <div className="section-row">
+          <h2>All orders</h2>
+          {!loading && !error && <span className="section-count" aria-live="polite">{visibleOrders.length} {visibleOrders.length === 1 ? 'order' : 'orders'} shown</span>}
+        </div>
+
+        {loading ? <Skeleton rows={4} className="admin-skeleton" /> : !error && (
+          <>
+            <AdminTable orders={visibleOrders} />
+            <div className="admin-mobile-cards">
+              {visibleOrders.length === 0 ? (
+                <EmptyState title="Nothing to review" description="No orders match this filter yet." />
+              ) : visibleOrders.map((order) => <OrderCard key={order._id} order={order} showClient />)}
+            </div>
+          </>
+        )}
+      </div>
+
+      <nav className="mobile-admin-tabs" aria-label="Admin tabs">
+        <Link className="active" to="/admin"><Icon name="document" size={16} /><span>All orders</span></Link>
+        <a href="#attention"><Icon name="refresh" size={16} /><span>Attention</span></a>
+      </nav>
     </div>
   );
 }
